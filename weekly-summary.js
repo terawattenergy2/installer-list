@@ -11,19 +11,21 @@
   try{
    const data=WeeklyHistory.read(),weeks=WeeklyHistory.weeks(data),select=el('weekly-week'),old=select.value;
    select.innerHTML=weeks.map(w=>`<option value="${w}">${escape(date(w))} – ${escape(date(WeeklyHistory.shift(w,6)))}</option>`).join('');
-   select.value=keep&&weeks.includes(old)?old:weeks[0]||'';render();
+   select.value=keep&&weeks.includes(old)?old:weeks[0]||'';
+   if(legacy.snapshots.length){const included=legacy.snapshots.every(s=>{const target=data.snapshots.find(t=>t.week===s.week&&t.date===s.date);if(!target||target.rows.length!==s.rows.length)return false;const map=new Map(target.rows.map(r=>[r[0],r[2]]));return s.rows.every(r=>map.get(r[0])===r[2]);});el('legacy-info').textContent=included?'ประวัติเดิมที่พบในเครื่องนี้รวมอยู่บนเว็บแล้ว · ไฟล์ในเครื่องยังเก็บสำรองไว้':'พบประวัติเดิมในเครื่อง '+legacy.snapshots.length+' บันทึก · ข้อมูลเดิมยังอยู่และสำรองได้';}
+   render();
   }catch(error){el('weekly-status').textContent='อ่านประวัติไม่ได้: '+error.message;}
  }
  function render(){
   try{
    const data=WeeklyHistory.read(),week=el('weekly-week').value;
    if(!week){el('weekly-body').innerHTML='<tr><td colspan="8">ยังไม่มีข้อมูลผู้สนใจ PEA ให้กดอัปเดต PEA เพื่อเริ่มบันทึก</td></tr>';el('weekly-export').disabled=true;return;}
-   view=WeeklyHistory.report(data,week);
+   view=WeeklyHistory.report(data,week,el('weekly-baseline').value);
    const query=normalize(el('weekly-search').value);
    shown=view.rows.filter(r=>normalize(r.name+' '+r.taxId).includes(query));
    const sort=el('weekly-sort').value;
    shown.sort(sort==='name'?(a,b)=>a.name.localeCompare(b.name,'th'):sort==='current'?(a,b)=>(b.current??-Infinity)-(a.current??-Infinity)||a.name.localeCompare(b.name,'th'):sort==='growth'?(a,b)=>(b.growth??-Infinity)-(a.growth??-Infinity)||a.name.localeCompare(b.name,'th'):(a,b)=>(b.delta??-Infinity)-(a.delta??-Infinity)||a.name.localeCompare(b.name,'th'));
-   el('weekly-observed').textContent=`ข้อมูล PEA: สัปดาห์ที่เลือก ${view.current?date(view.current.date):'ไม่มีบันทึก'} · สัปดาห์ก่อน ${view.previous?date(view.previous.date):'ไม่มีบันทึก'} · บันทึกในสัปดาห์นี้ ${view.current?.captureCount||0} รอบ${view.current?.firstDate?' · รอบแรก '+date(view.current.firstDate):''}`;
+   el('weekly-observed').textContent=`ข้อมูล PEA: สัปดาห์ที่เลือก ${view.current?date(view.current.date):'ไม่มีบันทึก'} · ฐานก่อนหน้า ${view.previous?date(view.previous.date):'ไม่มีบันทึก'} · บันทึกในสัปดาห์นี้ ${view.current?.captureCount||0} รอบ${view.current?.firstDate?' · รอบแรก '+date(view.current.firstDate):''}`;
    const comparable=shown.filter(r=>r.delta!==null),total=comparable.reduce((n,r)=>n+r.delta,0);
    el('weekly-net').textContent=comparable.length?signed(total):'—';
    el('weekly-comparable').textContent=number(comparable.length);
@@ -43,12 +45,12 @@
   el(name+'-tab').addEventListener('click',()=>activate(name));
   el(name+'-tab').addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();activate(event.key==='Home'?'directory':event.key==='End'?'weekly':name==='weekly'?'directory':'weekly',true);}});
  }
- for(const id of ['weekly-week','weekly-search','weekly-sort'])el(id).addEventListener(id==='weekly-search'?'input':'change',render);
+ for(const id of ['weekly-week','weekly-search','weekly-sort','weekly-baseline'])el(id).addEventListener(id==='weekly-search'?'input':'change',render);
  el('weekly-export').addEventListener('click',()=>{
   if(!shown.length)return;
   const round=n=>n===null?'':Math.round(n*10)/10;
   try{
-   ExcelExport.download([],{'สัปดาห์เริ่มจันทร์':el('weekly-week').value,'ข้อมูลสัปดาห์นี้ ณ':view.current?.date||'ไม่มีข้อมูล','ฐานเปรียบเทียบ ณ':view.previous?.date||view.current?.firstDate||'ไม่มีข้อมูล','คำค้น':el('weekly-search').value||'ทั้งหมด','วิธีคำนวณ':'เพิ่ม/ลดสุทธิ = ยอดล่าสุด − ฐานเปรียบเทียบ; ฐานใช้ยอดล่าสุดสัปดาห์ก่อน หากไม่มีใช้รอบแรกของสัปดาห์นี้ (ข้อมูลบางช่วง); เปลี่ยนแปลงยอดสะสม (%) = ผลต่าง / ยอดก่อน × 100; WoW ยอดเพิ่มสุทธิ (%) = (ยอดเพิ่มสุทธิสัปดาห์นี้ − สัปดาห์ก่อน) / ค่าสัมบูรณ์ของยอดเพิ่มสุทธิสัปดาห์ก่อน × 100','ข้อจำกัด':'ใช้บันทึกล่าสุดในแต่ละสัปดาห์ จันทร์–อาทิตย์ ไม่มีการเติมสัปดาห์ที่ขาดหรือแทนข้อมูลที่หายด้วยศูนย์ ฐาน 0 ไม่คำนวณเปอร์เซ็นต์ ยอดเป็นจำนวนจาก PEA ไม่ใช่จำนวนบุคคลไม่ซ้ำ'},`สรุปผู้สนใจรายสัปดาห์_${el('weekly-week').value}.xlsx`,{
+   ExcelExport.download([],{'สัปดาห์เริ่มจันทร์':el('weekly-week').value,'ข้อมูลสัปดาห์นี้ ณ':view.current?.date||'ไม่มีข้อมูล','ฐานเปรียบเทียบ ณ':view.previous?.date||view.current?.firstDate||'ไม่มีข้อมูล','โหมดฐานเปรียบเทียบ':el('weekly-baseline').value==='previous-record'?'บันทึกก่อนหน้าที่มี อาจข้ามสัปดาห์ ไม่ใช่ WoW':'สัปดาห์ปฏิทินก่อนหน้า', 'คำค้น':el('weekly-search').value||'ทั้งหมด','วิธีคำนวณ':'เพิ่ม/ลดสุทธิ = ยอดล่าสุด − ฐานเปรียบเทียบ; ฐานใช้ยอดล่าสุดสัปดาห์ก่อน หากไม่มีใช้รอบแรกของสัปดาห์นี้ (ข้อมูลบางช่วง); เปลี่ยนแปลงยอดสะสม (%) = ผลต่าง / ยอดก่อน × 100; WoW ยอดเพิ่มสุทธิ (%) = (ยอดเพิ่มสุทธิสัปดาห์นี้ − สัปดาห์ก่อน) / ค่าสัมบูรณ์ของยอดเพิ่มสุทธิสัปดาห์ก่อน × 100','ข้อจำกัด':'ใช้บันทึกล่าสุดในแต่ละสัปดาห์ จันทร์–อาทิตย์ ไม่มีการเติมสัปดาห์ที่ขาดหรือแทนข้อมูลที่หายด้วยศูนย์ ฐาน 0 ไม่คำนวณเปอร์เซ็นต์ ยอดเป็นจำนวนจาก PEA ไม่ใช่จำนวนบุคคลไม่ซ้ำ'},`สรุปผู้สนใจรายสัปดาห์_${el('weekly-week').value}.xlsx`,{
     headers:['ชื่อบริษัท','เลขผู้เสียภาษี','ยอดฐานเปรียบเทียบ','ยอดสะสมสัปดาห์นี้','เพิ่ม/ลดสุทธิ','เปลี่ยนแปลงยอดสะสม (%)','เพิ่ม/ลดสุทธิสัปดาห์ก่อน','WoW ยอดเพิ่มสุทธิ (%)','หมายเหตุ'],
     values:shown.map(r=>[r.name,r.taxId,r.previous??'',r.current??'',r.delta??'',round(r.growth),r.previousDelta??'',round(r.momentum),r.status]),widths:[55,22,26,26,20,28,28,28,38]
    });el('weekly-status').textContent='ส่งออกสรุปรายสัปดาห์แล้ว';
@@ -61,7 +63,7 @@
  });
  document.addEventListener('shared-update-log',event=>{
   const logs=event.detail;
-  el('weekly-update-log').innerHTML=logs.map(log=>{const dateValue=new Date(log.observedAt);const stamp=log.origin==='browser_import'?dateValue.toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})+' (ประวัติเดิม ไม่ระบุเวลา)':dateValue.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});return `<li><strong>${escape(stamp)}</strong> · ${number(log.companies)} บริษัท · ยอดผู้สนใจสะสมรวม ${number(log.totalSelections)} · ${log.origin==='browser_import'?'ย้ายจากเบราว์เซอร์':log.origin==='seed'?'ข้อมูลตั้งต้น':'กดอัปเดตสำเร็จ'}</li>`;}).join('');
+  el('weekly-update-log').innerHTML=logs.map(log=>{const dateValue=new Date(log.observedAt);const stamp=['browser_import','seed'].includes(log.origin)?dateValue.toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})+' (ประวัติเดิม ไม่ระบุเวลา)':dateValue.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});return `<li><strong>${escape(stamp)}</strong> · ${number(log.companies)} บริษัท · ยอดผู้สนใจสะสมรวม ${number(log.totalSelections)} · ${log.origin==='browser_import'?'ย้ายจากเบราว์เซอร์':log.origin==='seed'?'ข้อมูลตั้งต้น':'กดอัปเดตสำเร็จ'}</li>`;}).join('');
   if(logs[0])el('weekly-update-message').textContent=`บันทึกล่าสุด ${new Date(logs[0].observedAt).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'short',year:'numeric'})} · การกดอัปเดตที่ยอดยังเท่าเดิมจะเพิ่มรอบบันทึก แต่ผลต่างยังเป็น 0`;
  });
  el('weekly-backup').addEventListener('click',()=>{
