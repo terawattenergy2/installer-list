@@ -91,6 +91,8 @@ $('export-excel').addEventListener('click',()=>{
  }finally{button.disabled=filtered.length===0;}
 });
 
+let weeklyWarning='';
+try{WeeklyHistory.capture(records,DIRECTORY_META.peaUpdatedAt,true);}catch{weeklyWarning='บันทึกประวัติไม่ได้ กรุณาตรวจพื้นที่จัดเก็บของเบราว์เซอร์';}
 let updateRunning=false;
 $('update-data').addEventListener('click',async()=>{
  if(updateRunning)return;
@@ -106,7 +108,9 @@ $('update-data').addEventListener('click',async()=>{
   next.meta.updatedAt=[next.meta.peaUpdatedAt,next.meta.meaUpdatedAt].sort().at(-1);
   try{ManualUpdate.persist(next);}catch{throw Error('เบราว์เซอร์บันทึกข้อมูลไม่ได้ กรุณาตรวจพื้นที่จัดเก็บหรือการตั้งค่าความเป็นส่วนตัว');}
   records=next.records;Object.assign(DIRECTORY_META,next.meta);refreshOptions();render();
-  status.textContent=`อัปเดต ${sources.join(' และ ')} สำเร็จ · PEA ${DIRECTORY_META.peaRecords} รายการ · MEA ${DIRECTORY_META.meaRecords} รายการ · รวม ${records.length} บริษัทไม่ซ้ำ — บันทึกในเบราว์เซอร์นี้แล้ว`;
+  weeklyWarning='';
+  if(sources.includes('PEA')){try{WeeklyHistory.capture(records,DIRECTORY_META.peaUpdatedAt);document.dispatchEvent(new CustomEvent('weekly-history-change'));}catch{weeklyWarning=' อัปเดตรายชื่อแล้ว แต่บันทึกประวัติรายสัปดาห์ไม่ได้ กรุณาตรวจพื้นที่จัดเก็บ';}}
+  status.textContent=`อัปเดต ${sources.join(' และ ')} สำเร็จ · PEA ${DIRECTORY_META.peaRecords} รายการ · MEA ${DIRECTORY_META.meaRecords} รายการ · รวม ${records.length} บริษัทไม่ซ้ำ — บันทึกในเบราว์เซอร์นี้แล้ว${weeklyWarning}`;
  }catch(error){status.textContent=`อัปเดตไม่สำเร็จ: ${error.message} ข้อมูลเดิมยังอยู่`;}
  finally{updateRunning=false;button.disabled=false;button.removeAttribute('aria-busy');}
 });
