@@ -9,8 +9,7 @@ const dial = raw => {
  return parts[0].replace(/[^+\d]/g,'')+(parts[1]?';ext='+parts[1].replace(/\D/g,''):'');
 };
 let records = VENDORS;
-const cached=ManualUpdate.restore();
-if(cached){records=cached.records;Object.assign(DIRECTORY_META,cached.meta);}
+// The shared server state is authoritative; local browser snapshots are no longer loaded.
 let limit=24, filtered=[];
 function applicable(v,province='',source='') {
  return v.sourceRecords.filter(r=>(!source||r.source===source)&&(!province||r.serviceAreas.includes(province))&&r.serviceAreas.length);
@@ -91,26 +90,35 @@ $('export-excel').addEventListener('click',()=>{
  }finally{button.disabled=filtered.length===0;}
 });
 
-let weeklyWarning='';
-try{WeeklyHistory.capture(records,DIRECTORY_META.peaUpdatedAt,true);}catch{weeklyWarning='บันทึกประวัติไม่ได้ กรุณาตรวจพื้นที่จัดเก็บของเบราว์เซอร์';}
-let updateRunning=false;
+let updateRunning=false,sharedLoadPromise=null;
+function applyShared(data){
+ WeeklyHistory.setShared(data.history);
+ const dates={peaUpdatedAt:data.sources.PEA.date,meaUpdatedAt:data.sources.MEA.date};
+ const next=ManualUpdate.merge(VENDORS,{PEA:data.sources.PEA.rows,MEA:data.sources.MEA.rows},{...DIRECTORY_META,...dates});
+ next.meta.updatedAt=[dates.peaUpdatedAt,dates.meaUpdatedAt].sort().at(-1);
+ records=next.records;Object.assign(DIRECTORY_META,next.meta);refreshOptions();render();
+ document.dispatchEvent(new CustomEvent('weekly-history-change'));
+ $('shared-state').textContent='ข้อมูลส่วนกลางบนเว็บ · ทุกเครื่องใช้ประวัติชุดเดียวกัน';
+}
+async function loadShared(){
+ if(updateRunning)return;
+ if(sharedLoadPromise)return sharedLoadPromise;
+ $('shared-state').textContent='กำลังโหลดข้อมูลและประวัติที่บันทึกบนเว็บ…';
+ sharedLoadPromise=(async()=>{try{applyShared(await ManualUpdate.shared());}catch{ $('shared-state').textContent='ติดต่อข้อมูลส่วนกลางไม่ได้ กรุณาลองกดโหลดข้อมูลที่บันทึกอีกครั้ง'; }finally{sharedLoadPromise=null;}})();
+ return sharedLoadPromise;
+}
+$('reload-shared').addEventListener('click',()=>loadShared());
 $('update-data').addEventListener('click',async()=>{
  if(updateRunning)return;
+ if(sharedLoadPromise)await sharedLoadPromise;
  updateRunning=true;const button=$('update-data');button.disabled=true;button.setAttribute('aria-busy','true');
  const status=$('update-status');
  try{
-  const source=$('update-source').value,sources=source==='both'?['PEA','MEA']:[source],replacements={},dates={};
-  for(const name of sources){
-   const result=await ManualUpdate.fetchSource(name,(s,done,total)=>{status.textContent=`กำลังอัปเดต ${s} หน้า ${done}/${total}…`;});
-   replacements[name]=result.data;dates[name==='PEA'?'peaUpdatedAt':'meaUpdatedAt']=result.date;
-  }
-  const next=ManualUpdate.merge(records,replacements,{...DIRECTORY_META,...dates});
-  next.meta.updatedAt=[next.meta.peaUpdatedAt,next.meta.meaUpdatedAt].sort().at(-1);
-  try{ManualUpdate.persist(next);}catch{throw Error('เบราว์เซอร์บันทึกข้อมูลไม่ได้ กรุณาตรวจพื้นที่จัดเก็บหรือการตั้งค่าความเป็นส่วนตัว');}
-  records=next.records;Object.assign(DIRECTORY_META,next.meta);refreshOptions();render();
-  weeklyWarning='';
-  if(sources.includes('PEA')){try{WeeklyHistory.capture(records,DIRECTORY_META.peaUpdatedAt);document.dispatchEvent(new CustomEvent('weekly-history-change'));}catch{weeklyWarning=' อัปเดตรายชื่อแล้ว แต่บันทึกประวัติรายสัปดาห์ไม่ได้ กรุณาตรวจพื้นที่จัดเก็บ';}}
-  status.textContent=`อัปเดต ${sources.join(' และ ')} สำเร็จ · PEA ${DIRECTORY_META.peaRecords} รายการ · MEA ${DIRECTORY_META.meaRecords} รายการ · รวม ${records.length} บริษัทไม่ซ้ำ — บันทึกในเบราว์เซอร์นี้แล้ว${weeklyWarning}`;
- }catch(error){status.textContent=`อัปเดตไม่สำเร็จ: ${error.message} ข้อมูลเดิมยังอยู่`;}
+  status.textContent='กำลังดึงข้อมูลจากต้นทางให้ครบทุกหน้าและบันทึกส่วนกลาง กรุณารอสักครู่…';
+  const source=$('update-source').value;
+  applyShared(await ManualUpdate.shared('POST',source));
+  status.textContent=`อัปเดต ${source==='both'?'PEA และ MEA':source} สำเร็จ · PEA ${DIRECTORY_META.peaRecords} รายการ · MEA ${DIRECTORY_META.meaRecords} รายการ · บันทึกบนเว็บแล้ว เปิดจากเครื่องอื่นเห็นข้อมูลชุดเดียวกัน`;
+ }catch(error){status.textContent=`อัปเดตไม่สำเร็จ: ${error.message} ข้อมูลส่วนกลางเดิมยังอยู่`;}
  finally{updateRunning=false;button.disabled=false;button.removeAttribute('aria-busy');}
 });
+void loadShared();

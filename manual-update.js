@@ -42,5 +42,11 @@ const ManualUpdate=(()=>{
   }catch{return null;}
  }
  function persist(data){localStorage.setItem(cacheKey,JSON.stringify({...data,version:1}));}
- return {merge,fetchSource,restore,persist};
+ async function shared(method='GET',source){
+  const response=await fetch('/api/shared-directory',{method,headers:{'Content-Type':'application/json'},...(method==='POST'?{body:JSON.stringify({source})}:{}),signal:AbortSignal.timeout(125000),cache:'no-store'});
+  const data=await response.json();if(!response.ok)throw Error(data.error||'ติดต่อข้อมูลส่วนกลางไม่ได้');
+  if(!data.sources?.PEA?.rows?.length||!data.sources?.MEA?.rows?.length||!data.history?.snapshots)throw Error('ข้อมูลส่วนกลางยังไม่พร้อม');
+  return data;
+ }
+ return {merge,fetchSource,restore,persist,shared};
 })();
