@@ -38,9 +38,9 @@
  function activate(which,focus=false){
   for(const name of ['directory','weekly','providers']){const selected=name===which;el(name+'-tab').setAttribute('aria-selected',String(selected));el(name+'-tab').tabIndex=selected?0:-1;el(name+'-panel').hidden=!selected;}
   if(which==='weekly'){refresh();void loadShared();}
-  if(which==='providers'){ProvidersTable.refresh();void loadShared();}
+  if(which==='providers'){ProvidersTable.refresh();ProviderComparison.refreshIfOpen();void loadShared();}
   if(focus)el(which+'-tab').focus();
-  try{history.replaceState(null,'',location.pathname+location.search+(which==='directory'?'':'#'+which));}catch{}
+  try{history.replaceState(null,'',location.pathname+location.search+(which==='directory'?'':which==='providers'&&ProviderComparison.isOpen()?'#providers-compare':'#'+which));}catch{}
  }
  for(const name of ['directory','weekly','providers']){
   el(name+'-tab').addEventListener('click',()=>activate(name));
@@ -72,5 +72,5 @@
  });
  document.addEventListener('weekly-history-change',()=>refresh(false));
 
- refresh(false);activate(location.hash==='#providers'?'providers':location.hash==='#weekly'?'weekly':'directory');
+ refresh(false);activate(['#providers','#providers-compare'].includes(location.hash)?'providers':location.hash==='#weekly'?'weekly':'directory');
 })();

@@ -1,3 +1,4 @@
+import { compareProviders } from './comparison.mjs';
 // No user-provided records are accepted: writes always come from the fixed official-source proxy.
 const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const base=Deno.env.get('SUPABASE_URL');
@@ -25,7 +26,15 @@ async function completeSource(source){
 Deno.serve(async req=>{
  try{
   // Platform JWT verification remains enabled. Only the public anon API credential is used by this public-data endpoint.
-  if(req.method==='GET')return reply(await rpc('installer_directory_state'));
+  if(req.method==='GET'){
+   const url=new URL(req.url);
+   if(url.searchParams.get('view')==='comparison'){
+    const base=url.searchParams.get('base')||'previous',source=url.searchParams.get('source')||'';
+    if(!['previous','baseline'].includes(base)||!['','PEA','MEA'].includes(source))return reply({error:'INVALID_REQUEST'},400);
+    return reply(compareProviders(await rpc('installer_directory_comparison_input',{p_base:base}),source));
+   }
+   return reply(await rpc('installer_directory_state'));
+  }
   if(req.method!=='POST')return reply({error:'METHOD_NOT_ALLOWED'},405);
   const body=await req.json();
   if(!['PEA','MEA','both'].includes(body.source)||Object.keys(body).some(k=>k!=='source'))return reply({error:'INVALID_REQUEST'},400);
