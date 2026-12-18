@@ -26,7 +26,7 @@ const WeeklyHistory=(()=>{
   const map=s=>new Map((s?.rows||[]).map(r=>[r[0],r]));const now=map(current),prev=map(previous),old=map(older),opening=map(current?{rows:current.openingRows}:null);
   const ids=[...new Set([...now.keys(),...prev.keys()])];
   const rows=ids.map(id=>{
-   const a=now.get(id),b=prev.get(id),c=old.get(id),baseline=b||opening.get(id),delta=a&&baseline&&(b||(current?.captureCount||1)>1)?a[2]-baseline[2]:null,previousDelta=b&&c&&previous?.week===shift(week,-7)?b[2]-c[2]:null;
+   const a=now.get(id),b=prev.get(id),c=old.get(id),baseline=b||(mode==='previous-record'&&previous?null:opening.get(id)),delta=a&&baseline&&(b||(current?.captureCount||1)>1)?a[2]-baseline[2]:null,previousDelta=b&&c&&previous?.week===shift(week,-7)?b[2]-c[2]:null;
    return {id,name:(a||b)[1],taxId:(a||b)[3]||'',current:a?a[2]:null,previous:baseline?baseline[2]:null,delta,growth:delta!==null&&baseline[2]!==0?delta/baseline[2]*100:null,previousDelta,momentum:delta!==null&&previousDelta!==null&&previousDelta!==0?(delta-previousDelta)/Math.abs(previousDelta)*100:null,status:!current?'ไม่มีข้อมูลสัปดาห์นี้':!a?'ไม่พบในข้อมูลสัปดาห์นี้':!baseline?'ยังไม่มีฐานเปรียบเทียบ':!b?(current.captureCount<=1?'บันทึกแรก — รอรอบถัดไป':(delta===0?'อัปเดตแล้ว ยอดเท่ารอบแรก (ข้อมูลบางช่วง)':'นับจากรอบแรกของสัปดาห์ (ข้อมูลบางช่วง)')):previous?.week!==shift(week,-7)?'เทียบข้ามสัปดาห์จาก '+previous.date:baseline[2]===0?'ฐานเปรียบเทียบเป็น 0':delta<0?'ยอดสะสมลดลงจากต้นทาง':'เปรียบเทียบกับสัปดาห์ก่อน'};
   });
   return {current,previous,older,rows};
