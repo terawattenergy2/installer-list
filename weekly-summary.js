@@ -31,7 +31,7 @@
    el('weekly-comparable').textContent=number(comparable.length);
    el('weekly-gainers').textContent=number(comparable.filter(r=>r.delta>0).length);
    el('weekly-count').textContent=`${number(shown.length)} บริษัท · เปรียบเทียบได้ ${number(comparable.length)} บริษัท`;
-   el('weekly-body').innerHTML=shown.map(r=>`<tr><th scope="row">${escape(r.name)}<small>${escape(r.taxId)}</small></th><td>${number(r.previous)}</td><td>${number(r.current)}</td><td class="${tone(r.delta)}">${signed(r.delta)}</td><td class="${tone(r.growth)}">${percent(r.growth)}</td><td>${signed(r.previousDelta)}</td><td class="${tone(r.momentum)}">${percent(r.momentum)}</td><td class="weekly-note">${escape(r.status)}</td></tr>`).join('')||'<tr><td colspan="8">ไม่มีข้อมูลในสัปดาห์นี้ หรือไม่พบรายชื่อที่ค้นหา</td></tr>';
+   el('weekly-body').innerHTML=shown.map(r=>`<tr><th scope="row">${ProviderDetails.button(r.taxId,r.name)}<small>${escape(r.taxId)}</small></th><td>${number(r.previous)}</td><td>${number(r.current)}</td><td class="${tone(r.delta)}">${signed(r.delta)}</td><td class="${tone(r.growth)}">${percent(r.growth)}</td><td>${signed(r.previousDelta)}</td><td class="${tone(r.momentum)}">${percent(r.momentum)}</td><td class="weekly-note">${escape(r.status)}</td></tr>`).join('')||'<tr><td colspan="8">ไม่มีข้อมูลในสัปดาห์นี้ หรือไม่พบรายชื่อที่ค้นหา</td></tr>';
    el('weekly-export').disabled=!shown.length;
   }catch(error){el('weekly-status').textContent='แสดงสรุปไม่ได้: '+error.message;}
  }
