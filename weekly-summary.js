@@ -54,6 +54,16 @@
    });el('weekly-status').textContent='ส่งออกสรุปรายสัปดาห์แล้ว';
   }catch{el('weekly-status').textContent='ส่งออกไม่สำเร็จ กรุณาลองอีกครั้ง';}
  });
+ const legacy=WeeklyHistory.legacy();
+ if(legacy.snapshots.length){el('legacy-backup').hidden=false;el('legacy-info').textContent=`พบประวัติเดิมในเครื่อง ${legacy.snapshots.length} บันทึก · ข้อมูลเดิมยังอยู่และสำรองได้`;}
+ el('legacy-backup').addEventListener('click',()=>{
+  try{const url=URL.createObjectURL(new Blob([JSON.stringify(WeeklyHistory.legacy(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ประวัติเดิมในเบราว์เซอร์.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch{el('weekly-status').textContent='สำรองประวัติเดิมไม่สำเร็จ';}
+ });
+ document.addEventListener('shared-update-log',event=>{
+  const logs=event.detail;
+  el('weekly-update-log').innerHTML=logs.map(log=>{const dateValue=new Date(log.observedAt);const stamp=log.origin==='browser_import'?dateValue.toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})+' (ประวัติเดิม ไม่ระบุเวลา)':dateValue.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});return `<li><strong>${escape(stamp)}</strong> · ${number(log.companies)} บริษัท · ยอดผู้สนใจสะสมรวม ${number(log.totalSelections)} · ${log.origin==='browser_import'?'ย้ายจากเบราว์เซอร์':log.origin==='seed'?'ข้อมูลตั้งต้น':'กดอัปเดตสำเร็จ'}</li>`;}).join('');
+  if(logs[0])el('weekly-update-message').textContent=`บันทึกล่าสุด ${new Date(logs[0].observedAt).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'short',year:'numeric'})} · การกดอัปเดตที่ยอดยังเท่าเดิมจะเพิ่มรอบบันทึก แต่ผลต่างยังเป็น 0`;
+ });
  el('weekly-backup').addEventListener('click',()=>{
   try{const url=URL.createObjectURL(new Blob([JSON.stringify(WeeklyHistory.read(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ประวัติผู้สนใจรายสัปดาห์.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch{el('weekly-status').textContent='สำรองประวัติไม่สำเร็จ';}
  });

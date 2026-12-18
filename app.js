@@ -98,6 +98,9 @@ function applyShared(data){
  next.meta.updatedAt=[dates.peaUpdatedAt,dates.meaUpdatedAt].sort().at(-1);
  records=next.records;Object.assign(DIRECTORY_META,next.meta);refreshOptions();render();
  document.dispatchEvent(new CustomEvent('weekly-history-change'));
+ const formatTime=value=>new Date(value).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ $('shared-last-updated').textContent=`อัปเดตล่าสุด: PEA ${formatTime(data.sources.PEA.observedAt)} · MEA ${formatTime(data.sources.MEA.observedAt)}`;
+ document.dispatchEvent(new CustomEvent('shared-update-log',{detail:data.updates||[]}));
  $('shared-state').textContent='ข้อมูลส่วนกลางบนเว็บ · ทุกเครื่องใช้ประวัติชุดเดียวกัน';
 }
 async function loadShared(){
@@ -117,6 +120,7 @@ $('update-data').addEventListener('click',async()=>{
   status.textContent='กำลังดึงข้อมูลจากต้นทางให้ครบทุกหน้าและบันทึกส่วนกลาง กรุณารอสักครู่…';
   const source=$('update-source').value;
   applyShared(await ManualUpdate.shared('POST',source));
+  $('weekly-update-message').textContent='อัปเดตและบันทึกบนเว็บสำเร็จแล้ว ดูเวลาและจำนวนรอบด้านล่าง หากยอดต้นทางเท่าเดิม ผลต่างจะเป็น 0';
   status.textContent=`อัปเดต ${source==='both'?'PEA และ MEA':source} สำเร็จ · PEA ${DIRECTORY_META.peaRecords} รายการ · MEA ${DIRECTORY_META.meaRecords} รายการ · บันทึกบนเว็บแล้ว เปิดจากเครื่องอื่นเห็นข้อมูลชุดเดียวกัน`;
  }catch(error){status.textContent=`อัปเดตไม่สำเร็จ: ${error.message} ข้อมูลส่วนกลางเดิมยังอยู่`;}
  finally{updateRunning=false;button.disabled=false;button.removeAttribute('aria-busy');}
