@@ -12,7 +12,7 @@ let records = VENDORS;
 // The shared server state is authoritative; local browser snapshots are no longer loaded.
 let limit=24, filtered=[];
 function applicable(v,province='',source='') {
- return v.sourceRecords.filter(r=>(!source||r.source===source)&&(!province||r.serviceAreas.includes(province))&&r.serviceAreas.length);
+ return v.sourceRecords.filter(r=>(!source||r.source===source)&&(!province||r.serviceAreas.includes(province)));
 }
 function refreshOptions(){
  const province=$('province'),type=$('type'),oldProvince=province.value,oldType=type.value;
@@ -22,14 +22,14 @@ function refreshOptions(){
  province.value=oldProvince;type.value=oldType;
 }
 refreshOptions();
-function matching(){
- const tokens=normalize($('search').value).split(' ').filter(Boolean);
+function matching(filters={search:$('search').value,province:$('province').value,source:$('source').value,type:$('type').value,channel:$('channel').value}){
+ const tokens=normalize(filters.search).split(' ').filter(Boolean);
  return records.flatMap(v=>{
-  const selected=applicable(v,$('province').value,$('source').value);
-  if(!selected.length||($('type').value&&v.type!==$('type').value))return [];
+  const selected=applicable(v,filters.province,filters.source);
+  if(!selected.length||(filters.type&&v.type!==filters.type))return [];
   const phones=[...new Map(selected.flatMap(r=>r.phones).map(p=>[p.number,p])).values()];
   const emails=unique(selected.flatMap(r=>r.emails));
-  if(($('channel').value==='phone'&&!phones.length)||($('channel').value==='email'&&!emails.length))return [];
+  if((filters.channel==='phone'&&!phones.length)||(filters.channel==='email'&&!emails.length))return [];
   const selectionCount=selected.find(r=>r.source==='PEA')?.selectionCount??null;
   const view={...v,selectionCount,name:selected[0].name,address:selected[0].address,province:selected[0].registeredProvince,contacts:unique(selected.flatMap(r=>r.contacts)),phones,emails,selected,sources:unique(selected.map(r=>r.source)),serviceAreas:unique(selected.flatMap(r=>r.serviceAreas))};
   const search=normalize([view.name,v.registration,v.type,...view.serviceAreas,...selected.flatMap(r=>[r.id,r.name,r.address,r.registeredProvince,...r.contacts,...r.phones.map(p=>p.label),...r.emails])].join(' '));
@@ -39,7 +39,7 @@ function matching(){
 }
 function card(v){
  const e=escapeHTML;
- const areas=$('province').value||`${v.serviceAreas.slice(0,3).join(' · ')}${v.serviceAreas.length>3?` และอีก ${v.serviceAreas.length-3} จังหวัด`:''}`;
+ const areas=$('province').value||(v.serviceAreas.length?`${v.serviceAreas.slice(0,3).join(' · ')}${v.serviceAreas.length>3?` และอีก ${v.serviceAreas.length-3} จังหวัด`:''}`:'ไม่ระบุพื้นที่ให้บริการ');
  return `<article class="card"><div class="card-top"><span class="badge">${e(v.type)}</span><span class="source-badges">${v.sources.map(s=>`<span class="source-badge source-${s.toLowerCase()}">${s}</span>`).join('')}</span></div><h3>${e(v.name)}</h3><p class="province">⌖ พื้นที่ให้บริการ: ${e(areas)}</p>${v.selectionCount!==null?`<p class="selection-count">ผู้สนใจ (PEA) <strong>${v.selectionCount.toLocaleString('th-TH')}</strong> ราย <small>ข้อมูล ${escapeHTML(DIRECTORY_META.peaUpdatedAt)}</small></p>`:''}<p class="address">ที่อยู่จดทะเบียน${v.province?` · ${e(v.province)}`:''}<br>${e(v.address||'ไม่ระบุที่อยู่')}</p><div class="contact">${v.contacts.length?`<p>ผู้ติดต่อ · ${v.contacts.map(e).join(' / ')}</p>`:''}<div class="phones">${v.phones.length?v.phones.map(p=>`<a class="call" href="tel:${e(dial(p.number))}" aria-label="โทร ${e(p.label)} ${e(v.name)}"><span>☎ &nbsp;${e(p.label)}</span><small>โทรเลย ↗</small></a>`).join(''):'<span class="no-phone">ไม่ระบุเบอร์โทรศัพท์</span>'}</div>${v.emails.map(email=>`<a class="email" href="mailto:${e(email)}">✉ &nbsp;${e(email)}</a>`).join('')}</div><details><summary>ทะเบียนและพื้นที่ให้บริการ</summary><p>เลขผู้เสียภาษี: ${e(v.registration||'ไม่ระบุ')}</p>${v.selected.map(r=>`<p>${e(r.source)} · เลขทะเบียน ${e(r.id)}<br>ชื่อในต้นทาง: ${e(r.name)}<br>ที่อยู่ในต้นทาง: ${e(r.address||'ไม่ระบุ')}<br>พื้นที่ให้บริการ: ${r.serviceAreas.map(e).join(', ')}</p>`).join('')}</details></article>`;
 }
 function render(reset=true){

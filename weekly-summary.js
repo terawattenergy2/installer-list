@@ -36,14 +36,15 @@
   }catch(error){el('weekly-status').textContent='แสดงสรุปไม่ได้: '+error.message;}
  }
  function activate(which,focus=false){
-  for(const name of ['directory','weekly']){const selected=name===which;el(name+'-tab').setAttribute('aria-selected',String(selected));el(name+'-tab').tabIndex=selected?0:-1;el(name+'-panel').hidden=!selected;}
+  for(const name of ['directory','weekly','providers']){const selected=name===which;el(name+'-tab').setAttribute('aria-selected',String(selected));el(name+'-tab').tabIndex=selected?0:-1;el(name+'-panel').hidden=!selected;}
   if(which==='weekly'){refresh();void loadShared();}
+  if(which==='providers'){ProvidersTable.refresh();void loadShared();}
   if(focus)el(which+'-tab').focus();
-  try{history.replaceState(null,'',location.pathname+location.search+(which==='weekly'?'#weekly':''));}catch{}
+  try{history.replaceState(null,'',location.pathname+location.search+(which==='directory'?'':'#'+which));}catch{}
  }
- for(const name of ['directory','weekly']){
+ for(const name of ['directory','weekly','providers']){
   el(name+'-tab').addEventListener('click',()=>activate(name));
-  el(name+'-tab').addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();activate(event.key==='Home'?'directory':event.key==='End'?'weekly':name==='weekly'?'directory':'weekly',true);}});
+  el(name+'-tab').addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();const tabs=['directory','weekly','providers'];activate(event.key==='Home'?tabs[0]:event.key==='End'?tabs[2]:tabs[(tabs.indexOf(name)+(event.key==='ArrowLeft'?2:1))%3],true);}});
  }
  for(const id of ['weekly-week','weekly-search','weekly-sort','weekly-baseline'])el(id).addEventListener(id==='weekly-search'?'input':'change',render);
  el('weekly-export').addEventListener('click',()=>{
@@ -71,5 +72,5 @@
  });
  document.addEventListener('weekly-history-change',()=>refresh(false));
 
- refresh(false);activate(location.hash==='#weekly'?'weekly':'directory');
+ refresh(false);activate(location.hash==='#providers'?'providers':location.hash==='#weekly'?'weekly':'directory');
 })();
